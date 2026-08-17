@@ -1,28 +1,224 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUpRight, ChevronDown, Moon, Sun } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUpRight, Moon, Sun } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { PrinciplesAccordion } from '../features/approach/components/PrinciplesAccordion'
+import { principles } from '../features/approach/content'
+import { SessionPanel } from '../features/session/components/SessionPanel'
 import { getSessionStatus, type SessionStatus } from '../features/session/lib/session-status'
+import { useStored } from '../shared/hooks/use-stored'
 import { translations, type Language, type TranslationKey } from '../shared/i18n'
-const fadeUp = { hidden: { opacity: 0, y: 8 }, visible: { opacity: 1, y: 0 } }
-const principles: Record<Language, Array<{ title: string; body: string }>> = {
-  ru: [{ title: 'Один рынок, одна сессия', body: 'Фокусируюсь на NASDAQ и конкретном временном окне. Ограничения помогают держать внимание на качестве решений.' }, { title: 'Риск сначала, потом идея', body: 'До входа определяю сценарий и допустимый риск. Если условия не складываются, сделка не становится обязательной.' }, { title: 'Процесс важнее сделки', body: 'Результат одной позиции не меняет рабочий процесс. Разбираю решения и возвращаюсь к плану.' }, { title: 'ИИ-агенты как рабочая сила', body: 'Собираю системы, в которых агенты берут на себя повторяющиеся шаги. Человек задаёт рамки, проверяет качество и принимает решения.' }],
-  en: [{ title: 'One market, one session', body: 'I focus on NASDAQ and a specific time window. Constraints keep attention on the quality of decisions.' }, { title: 'Risk first, then the idea', body: 'I define the scenario and acceptable risk before entry. If the conditions do not align, a trade is not mandatory.' }, { title: 'Process over a single trade', body: 'One position does not change the process. I review decisions and return to the plan.' }, { title: 'AI agents as a workforce', body: 'I build systems where agents handle repeatable steps. People set boundaries, review quality, and make decisions.' }],
+import { Button, Chip } from '../shared/ui/Button'
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 8 },
+  visible: { opacity: 1, y: 0 },
 }
-function useSessionStatus(): SessionStatus { const [status, setStatus] = useState(() => getSessionStatus(new Date())); useEffect(() => { const interval = window.setInterval(() => setStatus(getSessionStatus(new Date())), 1000); return () => window.clearInterval(interval) }, []); return status }
-function useStored<T extends string>(key: string, initial: T): [T, (value: T) => void] { const [value, setValue] = useState<T>(() => (localStorage.getItem(key) as T | null) ?? initial); const update = (next: T) => { localStorage.setItem(key, next); setValue(next) }; return [value, update] }
-function formatTime(date: Date, timeZone: string, options: Intl.DateTimeFormatOptions = {}) { return new Intl.DateTimeFormat('ru-RU', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...options }).format(date) }
-function countdown(seconds: number) { const safe = Math.max(0, Math.floor(seconds)); return `${String(Math.floor(safe / 3600)).padStart(2, '0')}:${String(Math.floor((safe % 3600) / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}` }
-function MotionSection({ children, delay = 0 }: { children: ReactNode; delay?: number }) { const reduced = useReducedMotion(); return <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-40px' }} variants={fadeUp} transition={reduced ? { duration: 0 } : { duration: .22, delay, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.div> }
+
+function useSessionStatus(): SessionStatus {
+  const [status, setStatus] = useState(() => getSessionStatus(new Date()))
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setStatus(getSessionStatus(new Date()))
+    }, 1000)
+
+    return () => window.clearInterval(interval)
+  }, [])
+
+  return status
+}
+
+function MotionSection({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+  const reduced = useReducedMotion()
+
+  return (
+    <motion.div
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true, margin: '-40px' }}
+      variants={fadeUp}
+      transition={reduced ? { duration: 0 } : { duration: 0.22, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
 export function App() {
-  const [language, setLanguage] = useStored<Language>('romxs-language', 'ru'); const [dark, setDark] = useStored<'dark' | 'light'>('romxs-theme', 'dark'); const [openIndex, setOpenIndex] = useState<number | null>(null); const status = useSessionStatus(); const t = (key: TranslationKey) => translations[language][key]
-  const statusLabel = status.state === 'open' ? (language === 'ru' ? 'Идёт AM-сессия' : 'AM session is open') : status.state === 'preopen' ? (language === 'ru' ? 'До открытия AM-сессии' : 'AM session opens soon') : t('closed')
-  const sessionHint = status.state === 'open' ? `${t('until')} ${formatTime(status.amClose, 'America/New_York')}` : `${t('opens')} ${formatTime(status.nextOpen, 'America/New_York', { weekday: 'short' })}`
-  const reduced = useReducedMotion(); const motionInitial = { opacity: 0, y: 8 }; const motionAnimate = { opacity: 1, y: 0 }; const initialTransition = (delay: number) => reduced ? { duration: 0 } : { duration: .22, delay, ease: [0.22, 1, 0.36, 1] }; const currentYear = new Date().getFullYear()
-  const sessionOpenLabel = useMemo(() => `${status.tyumenAmOpenLabel} ${language === 'ru' ? 'Тюмень' : 'Tyumen'}`, [status.tyumenAmOpenLabel, language]); useEffect(() => { document.documentElement.lang = language }, [language]); useEffect(() => { document.documentElement.dataset.theme = dark }, [dark])
-  return <div className="page-shell"><header className="container header"><a className="wordmark" href="#" aria-label="romxs">romxs</a><div className="header-actions"><button className="lang-toggle" onClick={() => setLanguage(language === 'ru' ? 'en' : 'ru')} aria-label="Change language">{language.toUpperCase()}</button><button className="icon-button" onClick={() => setDark(dark === 'dark' ? 'light' : 'dark')} aria-label={dark === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{dark === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button></div></header>
-    <main className="container"><section className="hero" aria-labelledby="hero-title"><motion.div initial={motionInitial} animate={motionAnimate} transition={initialTransition(0)}><span className="eyebrow">romxs / personal card</span></motion.div><motion.h1 id="hero-title" initial={motionInitial} animate={motionAnimate} transition={initialTransition(.05)}>romxs</motion.h1><motion.p className="hero-role" initial={motionInitial} animate={motionAnimate} transition={initialTransition(.1)}>{t('role')}</motion.p><motion.p className="hero-build" initial={motionInitial} animate={motionAnimate} transition={initialTransition(.15)}>{t('build')}</motion.p><motion.div className="hero-meta" initial={motionInitial} animate={motionAnimate} transition={initialTransition(.2)}><span className="chip">{t('location')}</span></motion.div><motion.div className="actions" initial={motionInitial} animate={motionAnimate} transition={initialTransition(.25)}><a className="button button-primary" href="https://t.me/rommexxs" target="_blank" rel="noreferrer">{t('contact')} <ArrowUpRight size={16} /></a><a className="button button-ghost" href="#session">{t('explore')} <ArrowDown size={16} /></a></motion.div></section>
-      <MotionSection><section className="section" id="session" aria-labelledby="session-title"><p className="section-label" id="session-title">{t('session')}</p><div className="session-card"><div className="session-top"><div><motion.span key={status.state} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`status status-${status.state}`}>{statusLabel}</motion.span><p className="session-count tabular">{countdown(status.secondsRemaining)}</p><p className="session-sub">{sessionHint}</p></div><span className="chip">{t('now')} · {formatTime(status.now, 'America/New_York')}</span></div><div className="time-grid"><div className="time-item"><div className="time-label">{t('ny')}</div><div className="time-value tabular">{formatTime(status.now, 'America/New_York')}</div></div><div className="time-item"><div className="time-label">{t('tyumen')}</div><div className="time-value tabular">{formatTime(status.now, 'Asia/Yekaterinburg')}</div></div><div className="time-item"><div className="time-label">{t('amToday')}</div><div className="time-value tabular">{sessionOpenLabel}</div></div></div><div className="session-details"><div className="session-detail"><span>{t('amWindow')}</span><strong className="tabular">09:30–12:00 ET</strong></div><div className="session-detail"><span>{t('regularHours')}</span><strong className="tabular">09:30–16:00 ET</strong></div></div><p className="disclaimer">{t('holidays')}</p></div></section></MotionSection>
-      <MotionSection><section className="section" aria-labelledby="work-title"><p className="section-label" id="work-title">{t('work')}</p><div className="cards"><article className="work-card"><h3>{t('tradingTitle')}</h3><p>{t('tradingBody')}</p></article><article className="work-card"><h3>{t('agentsTitle')}</h3><p>{t('agentsBody')}</p></article></div></section></MotionSection>
-      <MotionSection><section className="section" aria-labelledby="principles-title"><p className="section-label" id="principles-title">{t('principles')}</p><div className="accordion">{principles[language].map((item, index) => { const open = openIndex === index; const transition = reduced ? 'none' : `max-height ${open ? '220ms var(--ease-out)' : '160ms var(--ease-in)'}, opacity ${open ? '220ms var(--ease-out)' : '100ms var(--ease-in)'}`; return <div className="accordion-item" key={item.title}><button className="accordion-trigger" onClick={() => setOpenIndex(open ? null : index)} aria-expanded={open} aria-controls={`principle-${index}`}>{item.title}<ChevronDown className={`chevron ${open ? 'chevron-open' : ''}`} size={18} /></button><div className="accordion-content" id={`principle-${index}`} style={{ maxHeight: open ? '180px' : '0px', opacity: open ? 1 : 0, transition }}><p className="accordion-body">{item.body}</p></div></div> })}</div></section></MotionSection></main>
-    <footer className="container footer"><div className="footer-inner"><div className="footer-copy"><a className="button button-primary" href="https://t.me/rommexxs" target="_blank" rel="noreferrer">{t('contact')} <ArrowUpRight size={16} /></a><p>{t('answer')}</p><p>{t('disclaimer')}</p></div><span className="footer-year">© {currentYear} romxs</span></div></footer></div>
+  const [language, setLanguage] = useStored<Language>('romxs-language', 'ru')
+  const [theme, setTheme] = useStored<'dark' | 'light'>('romxs-theme', () =>
+    window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  )
+  const status = useSessionStatus()
+  const reduced = useReducedMotion()
+  const translate = (key: TranslationKey) => translations[language][key]
+  const currentYear = new Date().getFullYear()
+
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+  }, [theme])
+
+  const initial = { opacity: 0, y: 8 }
+  const animate = { opacity: 1, y: 0 }
+  const entranceTransition = (delay: number) =>
+    reduced ? { duration: 0 } : { duration: 0.22, delay, ease: [0.22, 1, 0.36, 1] }
+
+  return (
+    <div className="page-shell">
+      <Header
+        language={language}
+        theme={theme}
+        onLanguageChange={() => setLanguage(language === 'ru' ? 'en' : 'ru')}
+        onThemeChange={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      />
+      <main className="container">
+        <section className="hero" aria-labelledby="hero-title">
+          <motion.div initial={initial} animate={animate} transition={entranceTransition(0)}>
+            <span className="eyebrow">romxs / personal card</span>
+          </motion.div>
+          <motion.h1
+            id="hero-title"
+            initial={initial}
+            animate={animate}
+            transition={entranceTransition(0.05)}
+          >
+            romxs
+          </motion.h1>
+          <motion.p
+            className="hero-role"
+            initial={initial}
+            animate={animate}
+            transition={entranceTransition(0.1)}
+          >
+            {translate('role')}
+          </motion.p>
+          <motion.p
+            className="hero-build"
+            initial={initial}
+            animate={animate}
+            transition={entranceTransition(0.15)}
+          >
+            {translate('build')}
+          </motion.p>
+          <motion.div
+            className="hero-meta"
+            initial={initial}
+            animate={animate}
+            transition={entranceTransition(0.2)}
+          >
+            <Chip>{translate('location')}</Chip>
+          </motion.div>
+          <motion.div
+            className="actions"
+            initial={initial}
+            animate={animate}
+            transition={entranceTransition(0.25)}
+          >
+            <Button href="https://t.me/rommexxs" target="_blank" rel="noreferrer">
+              {translate('contact')} <ArrowUpRight size={16} />
+            </Button>
+            <Button href="#session" variant="ghost">
+              {translate('explore')} <ArrowDown size={16} />
+            </Button>
+          </motion.div>
+        </section>
+
+        <MotionSection>
+          <section className="section" id="session" aria-labelledby="session-title">
+            <p className="section-label" id="session-title">
+              {translate('session')}
+            </p>
+            <SessionPanel status={status} language={language} translate={translate} />
+          </section>
+        </MotionSection>
+
+        <MotionSection>
+          <section className="section" aria-labelledby="work-title">
+            <p className="section-label" id="work-title">
+              {translate('work')}
+            </p>
+            <div className="cards">
+              <article className="work-card">
+                <h3>{translate('tradingTitle')}</h3>
+                <p>{translate('tradingBody')}</p>
+              </article>
+              <article className="work-card">
+                <h3>{translate('agentsTitle')}</h3>
+                <p>{translate('agentsBody')}</p>
+              </article>
+            </div>
+          </section>
+        </MotionSection>
+
+        <MotionSection>
+          <section className="section" aria-labelledby="principles-title">
+            <p className="section-label" id="principles-title">
+              {translate('principles')}
+            </p>
+            <PrinciplesAccordion items={principles[language]} />
+          </section>
+        </MotionSection>
+      </main>
+      <Footer translate={translate} currentYear={currentYear} />
+    </div>
+  )
+}
+
+function Header({
+  language,
+  theme,
+  onLanguageChange,
+  onThemeChange,
+}: {
+  language: Language
+  theme: 'dark' | 'light'
+  onLanguageChange: () => void
+  onThemeChange: () => void
+}) {
+  return (
+    <header className="container header">
+      <a className="wordmark" href="#" aria-label="romxs">
+        romxs
+      </a>
+      <div className="header-actions">
+        <button className="lang-toggle" onClick={onLanguageChange} aria-label="Change language">
+          {language.toUpperCase()}
+        </button>
+        <button
+          className="icon-button"
+          onClick={onThemeChange}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+        >
+          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
+      </div>
+    </header>
+  )
+}
+
+function Footer({
+  translate,
+  currentYear,
+}: {
+  translate: (key: TranslationKey) => string
+  currentYear: number
+}) {
+  return (
+    <footer className="container footer">
+      <div className="footer-inner">
+        <div className="footer-copy">
+          <Button href="https://t.me/rommexxs" target="_blank" rel="noreferrer">
+            {translate('contact')} <ArrowUpRight size={16} />
+          </Button>
+          <p>{translate('answer')}</p>
+          <p>{translate('disclaimer')}</p>
+        </div>
+        <span className="footer-year">© {currentYear} romxs</span>
+      </div>
+    </footer>
+  )
 }
